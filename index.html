@@ -33,8 +33,10 @@
   .search input { flex: 1; }
   #searchMsg { font-size: 12px; color: #59636e; min-height: 16px; margin-top: 2px; }
   .row { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 6px; align-items: center; }
-  .tabs { display: flex; margin-top: 10px; border-bottom: 1px solid #d0d7de; }
-  .tabs button { border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; padding: 6px 12px; font-weight: 600; color: #59636e; }
+  .tabs { display: flex; flex-wrap: wrap; margin-top: 10px; border-bottom: 1px solid #d0d7de; }
+  .tabs button { border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; padding: 5px 7px; font-weight: 600; color: #59636e; }
+  .dot { width: 11px; height: 11px; border-radius: 50%; border: 1px solid rgba(0,0,0,.5); flex: none; }
+  .warn { font-size: 11.5px; background: #fff8c5; border: 1px solid #e6d27a; border-radius: 4px; padding: 4px 6px; margin-top: 6px; }
   .tabs button.on { border-bottom-color: #0969da; color: #1f2328; }
   .count { font-weight: 600; margin-top: 8px; }
   .vis { display: flex; gap: 6px; align-items: center; margin-top: 8px; cursor: pointer; }
@@ -96,6 +98,10 @@
 <script src="vendor/leaflet/leaflet.js"></script>
 <script src="data_leases.js?v=d9360fce7f"></script>
 <script src="data_pipelines.js?v=667b7368b7"></script>
+<script src="data_platforms.js?v=520879cf82"></script>
+<script src="data_transmission.js?v=83f687d98a"></script>
+<script src="data_substations.js?v=83e62ed22f"></script>
+<script src="data_plants.js?v=a82b1bd26e"></script>
 <script src="data_boundary.js?v=8d63acc567"></script>
 </head>
 <body>
@@ -130,13 +136,17 @@
 
   <h2>About</h2>
   <div class="note" id="about">
-    Data: BOEM shapefiles from the <a href="https://www.data.boem.gov/" target="_blank" rel="noopener">BOEM Data Center</a>.
-    Federal Outer Continental Shelf only, so state-water leases and pipelines are not included. This is not a BOEM product.
+    Offshore data: BOEM (<a href="https://www.data.boem.gov/" target="_blank" rel="noopener">BOEM Data Center</a>), federal OCS only,
+    so state-water leases and pipelines are not included. Onshore power: HIFLD transmission lines and substations, and EIA-860 plants,
+    clipped to the Texas coast. This is not a BOEM, DHS or EIA product.
+    <b>Two things this map cannot tell you:</b> a block with no active lease is not necessarily available to lease, and being near a
+    line or substation is not evidence of grid capacity. Both need separate verification (BOEM; ERCOT and the utility).
     Status explanations are plain-English summaries of BOEM/BSEE terms (30 CFR parts 250 and 556), not legal definitions.
     Geometry was shifted from NAD27 to WGS84 with a 3-parameter transform (about ±5 m). Pipeline lines are simplified to about 5 m
     and are fine for viewing and screening, but use BOEM/BSEE as-builts for crossing design.
     Click a feature for all of its fields. Click open water for the coordinates and the nearest lease and pipelines.
     The map view is saved in the URL, so copy the link to share it.
+    <div id="sources" style="margin-top:6px"></div>
   </div>
 </div>
 <div id="main">
@@ -151,7 +161,7 @@
 if (!window.L) showErr("The map library did not load. Try a hard refresh (Ctrl+F5), or another browser or network.");
 if (!window.DATA_LEASES || !window.DATA_PIPELINES) showErr("The map data did not load. Try a hard refresh (Ctrl+F5).");
 
-const INFO = {"leases": {"source": "al_20261201", "date": "2026-12-01", "count": 1805}, "pipelines": {"source": "ppl_arcs", "date": "2026-12-01", "count": 15592}};
+const INFO = {"leases": {"source": "al_20261201", "date": "2026-12-01", "count": 1805, "title": "BOEM Active Lease Polygons", "url": "https://www.data.boem.gov/Mapping/Files/actlease.zip", "fetched": null, "crs_source": "NAD27 geographic, shifted to WGS84"}, "blocks": {"source": "blocks", "date": "2019-11-13", "count": 29102, "title": "BOEM OCS lease blocks", "url": "https://www.data.boem.gov/Mapping/Files/blocks.zip", "fetched": "2026-12-16", "crs_source": "NAD27 geographic", "script": "data_blocks.js?v=55044199a8"}, "pipelines": {"source": "ppl_arcs", "date": "2026-12-01", "count": 15592, "title": "BOEM pipeline segments", "url": "https://www.data.boem.gov/Mapping/Files/ppl_arcs.zip", "fetched": null, "crs_source": "NAD27 geographic, shifted to WGS84"}, "platforms": {"source": "platform", "date": "2026-12-01", "count": 7317, "title": "BOEM platform structures", "url": "https://www.data.boem.gov/Mapping/Files/platform.zip", "fetched": "2026-12-16", "crs_source": "NAD27 geographic"}, "transmission": {"source": "hifld_transmission_txcoast.geojson", "date": "source data to 2024-09-26", "count": 2171, "title": "HIFLD electric power transmission lines (Texas coast)", "url": "https://services2.arcgis.com/FiaPA4ga0iQKduv3/arcgis/rest/services/US_Electric_Power_Transmission_Lines/FeatureServer/0", "fetched": "2026-12-16", "crs_source": "WGS84 (EPSG:4326)"}, "substations": {"source": "hifld_substations_txcoast.geojson", "date": "source data to 2020-04-14", "count": 1484, "title": "HIFLD electric substations (Texas coast; source data 2020)", "url": "https://services.arcgis.com/HQ0xoN0EzDPBOEci/ArcGIS/rest/services/Substations/FeatureServer/0", "fetched": "2026-12-16", "crs_source": "WGS84 (EPSG:4326)"}, "plants": {"source": "eia8602025.zip", "date": "EIA-860 2025", "count": 362, "title": "EIA-860 power plants (operable generators, Texas coast)", "url": "https://www.eia.gov/electricity/data/eia860/xls/eia8602025.zip", "fetched": "2026-12-16", "crs_source": "WGS84 lat/lon in plant table"}};
 const OV = null;
 const FREEPORT = [28.9539, -95.3597];  // Freeport, TX (city; 28°57'14"N 95°21'35"W)
 
@@ -218,7 +228,8 @@ function bboxOf(g) {
   walk(g.coordinates);
   return [x0, y0, x1, y1];
 }
-function partsOf(g) {  // list of vertex arrays (rings or lines)
+function partsOf(g) {  // list of vertex arrays (rings or lines); a point is a zero-length segment
+  if (g.type === "Point") return [[g.coordinates, g.coordinates]];
   if (g.type === "LineString") return [g.coordinates];
   if (g.type === "Polygon" || g.type === "MultiLineString") return g.coordinates;
   return [].concat.apply([], g.coordinates);
@@ -273,19 +284,22 @@ class Dataset {
     const pane = map.createPane(key + "Pane"); pane.style.zIndex = conf.z;
     this.layerByFeature = new Map();
     const self = this;
+    const renderer = L.canvas({ pane: key + "Pane", tolerance: conf.line ? 5 : conf.point ? 3 : 0 });
     this.layer = L.geoJSON(null, {
-      pane: key + "Pane", renderer: L.canvas({ pane: key + "Pane", tolerance: conf.line ? 5 : 0 }), bubblingMouseEvents: false,
+      pane: key + "Pane", renderer, bubblingMouseEvents: false,
+      pointToLayer: (f, ll) => L.circleMarker(ll, { pane: key + "Pane", renderer, bubblingMouseEvents: false }),
       style: f => self.styleOf(f),
       onEachFeature: (f, layer) => {
         self.layerByFeature.set(f, layer);
         layer.bindTooltip(() => esc(conf.tip(f.properties, self)), { sticky: true });
         layer.bindPopup(() => self.popup(f.properties), { maxWidth: 420, maxHeight: 380 });
         layer.on("click", () => { clickedFeature = true; });
-        layer.on("mouseover", () => layer.setStyle(conf.line ? { weight: self.styleOf(f).weight + 3, opacity: 1 } : { weight: 2.5, fillOpacity: 0.65 }));
+        layer.on("mouseover", () => layer.setStyle(conf.line ? { weight: self.styleOf(f).weight + 3, opacity: 1 }
+          : conf.point ? { weight: 3, color: "#000" } : { weight: 2.5, fillOpacity: 0.65 }));
         layer.on("mouseout", () => self.layer.resetStyle(layer));
       },
     }).addTo(map);
-    this.visible = true;
+    this.visible = !conf.hidden;
     this.buildPanel();
     (conf.defaultExcl || []).forEach(([k, vals]) => this.setCatExcl(k, vals));
     this.setColorBy(conf.colorBy);
@@ -302,7 +316,9 @@ class Dataset {
   help(k, v) { const f = this.fm[k]; return (f && f.help && !isBlank(v) && f.help[String(v)]) || ""; }
   styleOf(f) {
     const c = this.classColor[this.classer.classOf(f.properties)] || OTHER;
-    return this.conf.line ? { color: c, weight: this.conf.weight(f.properties), opacity: 0.9 } : { color: c, weight: 1, fillColor: c, fillOpacity: 0.4 };
+    if (this.conf.line) return { color: c, weight: this.conf.weight(f.properties), opacity: 0.9 };
+    if (this.conf.point) return { radius: this.conf.radius(f.properties), color: "#222", weight: 0.8, fillColor: c, fillOpacity: 0.85 };
+    return Object.assign({ color: c, weight: 1, fillColor: c, fillOpacity: 0.4 }, this.conf.polyStyle || {});
   }
   popup(p) {
     const filled = this.fields.filter(f => !isBlank(p[f.k])), empty = this.fields.filter(f => isBlank(p[f.k]));
@@ -372,7 +388,7 @@ class Dataset {
       const it = document.createElement("div");
       it.className = "it" + (this.hidden.has(c.key) ? " off" : "");
       it.title = c.help ? `${c.label}\n\n${c.help}` : c.label;
-      it.innerHTML = `<span class="${this.conf.line ? "line-sw" : "sw"}" style="${this.conf.line ? "border-color" : "background"}:${c.color}"></span><span>${esc(short(c.label, 44))}</span>` +
+      it.innerHTML = `<span class="${this.conf.line ? "line-sw" : this.conf.point ? "dot" : "sw"}" style="${this.conf.line ? "border-color" : "background"}:${c.color}"></span><span>${esc(short(c.label, 44))}</span>` +
         (c.help ? `<span class="info" title="What does this mean?">i</span>` : "") + `<span class="n">${(cnt[c.key] || 0).toLocaleString()}</span>`;
       it.onclick = () => { this.hidden.has(c.key) ? this.hidden.delete(c.key) : this.hidden.add(c.key); this.apply(); };
       this.legendEl.appendChild(it);
@@ -394,7 +410,8 @@ class Dataset {
   buildPanel() {
     const el = document.createElement("div");
     el.style.display = "none";
-    el.innerHTML = `<label class="vis"><input type="checkbox" checked> Show ${esc(this.conf.noun)} on map</label>
+    el.innerHTML = `<label class="vis"><input type="checkbox" ${this.visible ? "checked" : ""}> Show ${esc(this.conf.noun)} on map</label>
+      ${this.conf.warn ? `<div class="warn">${this.conf.warn}</div>` : ""}
       <div class="count"></div>
       <div class="row"><button data-b="zoom">Zoom to shown</button><button data-b="tbl">Table</button><button data-b="csv">CSV</button><button data-b="gj">GeoJSON</button><button data-b="reset">Reset filters</button></div>
       <h2>Colour by</h2><select style="width:100%"></select><div class="legend" style="margin-top:4px"></div>
@@ -514,65 +531,126 @@ function openTable(ds) {
 document.getElementById("tblClose").onclick = () => openTable(null);
 document.querySelector("#tbl tbody").onclick = e => { const tr = e.target.closest("tr"); if (tr && drawerDs) drawerDs.zoomTo(drawerDs.tableRows[+tr.dataset.i]); };
 
-// ---------- the two datasets ----------
+// ---------- datasets ----------
 const PIPE_STATUS = { "ACT": "#d62728", "OUT": "#e377c2", "PROP": "#9467bd", "PABN": "#e7ba52", "ABN": "#8c564b", "A/C": "#c49c94",
   "O/C": "#f7b6d2", "COMB": "#17becf", "PREM": "#7f7f7f", "REM": "#bdbdbd", "R/A": "#a55194", "R/C": "#ce6dbd", "R/R": "#dadaeb",
   "RELQ": "#637939", "CNCL": "#e0e0e0" };
+const KV_COLORS = { "500 kV": "#4a148c", "345 kV": "#e91e63", "230 kV": "#ff9800", "138 kV": "#1e88e5", "Other 100-161 kV": "#26c6da",
+  "69 kV and below": "#9e9e9e", "Unknown": "#cfcfcf" };
+const FUEL_COLORS = { "Gas": "#fdae61", "Coal": "#4d4d4d", "Nuclear": "#9467bd", "Wind": "#2ca02c", "Solar": "#f2c80f", "Battery storage": "#17becf",
+  "Hydro": "#1f77b4", "Oil": "#8c564b", "Other gas": "#e7969c", "Petroleum coke": "#7f7f7f", "Biomass / waste": "#bcbd22", "Other": "#c7c7c7" };
+const CAPACITY_WARN = "Being near a line or substation says nothing about spare capacity. Connecting a large load needs an ERCOT " +
+  "large-load interconnection study with the utility. Use this to find places to ask about, not as an answer.";
+const kv = v => isBlank(v) ? "?" : `${v} kV`;
+const ORDER = ["leases", "blocks", "pipelines", "platforms", "transmission", "substations", "plants"];
+const CONF = {
+  leases: { noun: "leases", Noun: "Leases", tab: "Leases", one: "lease", z: 400, colorBy: "LEASE_STAT", badgeField: "LEASE_STAT", sortK: "LEASE_NUMB",
+    fixed: { LEASE_STAT: { PRIMRY: "#4C78A8", UNIT: "#F58518", PROD: "#54A24B", DSO: "#E45756", SOP: "#B279A2", OPERNS: "#9D755D" } },
+    title: p => `Lease ${dash(p.LEASE_NUMB)} · ${dash(p.ACLABS)}`,
+    tip: (p, ds) => `Lease ${dash(p.LEASE_NUMB)} · ${dash(p.ACLABS)} · ${ds.disp(ds.colorBy, p[ds.colorBy])}`,
+    desc: p => `<b>${esc(dash(p.ACLABS))}</b> (lease ${esc(dash(p.LEASE_NUMB))}, ${esc(dash(p.LEASE_STAT))})`,
+    match: (q, p, ql) => (p.ACLABS && p.ACLABS.split(",").indexOf(q) >= 0) || (ql && normLease(p.LEASE_NUMB) === ql),
+    extraRows: p => isBlank(p.CURRENT_AR) ? "" : `<tr><td>Current area (ha)</td><td>${Math.round(p.CURRENT_AR * 0.40468564224).toLocaleString()}</td></tr>` },
+  blocks: { noun: "lease blocks", Noun: "Lease blocks", tab: "Blocks", one: "block", z: 390, lazy: true, colorBy: "LEASE_FLAG", badgeField: "LEASE_FLAG", sortK: "AC_LAB",
+    fixed: { LEASE_FLAG: { "Active lease": "#4C78A8", "No active lease": "#ffffff" } }, polyStyle: { color: "#5f6f7f", weight: 0.6, fillOpacity: 0.3 },
+    warn: "<b>No active lease does not mean available.</b> Federal blocks can only be leased in a BOEM lease sale, and some areas are deferred or withdrawn from leasing. Check with BOEM before treating any block as open.",
+    title: p => `Block ${dash(p.AC_LAB)}`, tip: p => `Block ${dash(p.AC_LAB)} · ${dash(p.LEASE_FLAG)}${p.LEASES ? " · " + p.LEASES : ""}`,
+    desc: p => `<b>${esc(dash(p.AC_LAB))}</b> (${esc(dash(p.LEASE_FLAG))})`, match: (q, p) => norm(p.AC_LAB) === q },
+  pipelines: { noun: "pipeline segments", Noun: "Pipeline segments", tab: "Pipelines", one: "pipeline", z: 410, line: true, colorBy: "STATUS_COD", badgeField: "STATUS_COD", sortK: "SEGMENT_NU",
+    fixed: { STATUS_COD: PIPE_STATUS }, defaultExcl: [["STATUS_COD", ["REM", "R/R", "CNCL"]]],
+    legendNote: "Removed and cancelled segments are hidden by default (Filters, then Pipeline status). Line width scales with diameter.",
+    weight: p => { const d = parseFloat(p.PPL_SIZE_C); return 1.2 + (isNaN(d) ? 0 : Math.min(d, 36) / 10); },
+    title: p => `Segment ${dash(p.SEGMENT_NU)}${p.ROW_NUMBER ? " · ROW " + p.ROW_NUMBER : ""}`,
+    tip: p => `Seg ${dash(p.SEGMENT_NU)} · ${dash(p.PROD_CODE)} ${isBlank(p.PPL_SIZE_C) ? "" : p.PPL_SIZE_C + '"'} · ${dash(p.STATUS_COD)} · ${dash(p.SDE_COMPAN)}`,
+    desc: p => `Seg <b>${esc(p.SEGMENT_NU)}</b> (${esc(dash(p.STATUS_COD))}, ${esc(dash(p.PROD_CODE))}${isBlank(p.PPL_SIZE_C) ? "" : " " + esc(p.PPL_SIZE_C) + '"'}, ${esc(dash(p.SDE_COMPAN))})`,
+    match: (q, p) => String(p.SEGMENT_NU) === q || norm(p.ROW_NUMBER) === q },
+  platforms: { noun: "platforms", Noun: "Platforms", tab: "Platforms", one: "platform", z: 430, point: true, colorBy: "STATUS", badgeField: "STATUS", sortK: "COMPLEX_ID",
+    fixed: { STATUS: { "In place": "#111111", "Removed": "#bbbbbb" } }, defaultExcl: [["STATUS", ["Removed"]]], radius: () => 3.5,
+    legendNote: "Removed structures are hidden by default.",
+    title: p => `Platform ${dash(p.STRUCTURE1)} · complex ${dash(p.COMPLEX_ID)}`, tip: p => `Platform ${dash(p.STRUCTURE1)} · complex ${dash(p.COMPLEX_ID)} · ${dash(p.STATUS)}`,
+    desc: p => `<b>${esc(dash(p.STRUCTURE1))}</b> (complex ${esc(dash(p.COMPLEX_ID))})`, match: (q, p) => String(p.COMPLEX_ID) === q },
+  transmission: { noun: "transmission lines", Noun: "Transmission lines", tab: "Power lines", one: "power line", z: 415, line: true, colorBy: "VOLT_GROUP", badgeField: "VOLT_GROUP", sortK: "VOLTAGE",
+    fixed: { VOLT_GROUP: KV_COLORS }, weight: p => 1 + Math.max(0, Math.min(+p.VOLTAGE || 0, 600)) / 140,
+    warn: CAPACITY_WARN + " Source: HIFLD (archived; source data to Sep 2024). Texas coast only.",
+    title: p => `${kv(p.VOLTAGE)} line: ${dash(p.SUB_1)} to ${dash(p.SUB_2)}`, tip: p => `${kv(p.VOLTAGE)} · ${dash(p.SUB_1)} to ${dash(p.SUB_2)} · ${dash(p.OWNER)}`,
+    desc: p => `<b>${esc(kv(p.VOLTAGE))}</b> ${esc(dash(p.SUB_1))} to ${esc(dash(p.SUB_2))} (${esc(dash(p.OWNER))})`,
+    match: (q, p) => q.length >= 4 && (norm(p.SUB_1).indexOf(q) >= 0 || norm(p.SUB_2).indexOf(q) >= 0) },
+  substations: { noun: "substations", Noun: "Substations", tab: "Substations", one: "substation", z: 440, point: true, colorBy: "MAX_KV_GROUP", badgeField: "MAX_KV_GROUP", sortK: "NAME",
+    fixed: { MAX_KV_GROUP: KV_COLORS }, radius: p => 3 + Math.max(0, Math.min(+p.MAX_VOLT || 0, 600)) / 90,
+    warn: CAPACITY_WARN + " Substation data is HIFLD from <b>2020</b>, so newer substations are missing.",
+    title: p => `Substation ${dash(p.NAME)}`, tip: p => `${dash(p.NAME)} · max ${kv(p.MAX_VOLT)} · ${dash(p.STATUS)}`,
+    desc: p => `<b>${esc(dash(p.NAME))}</b> (max ${esc(kv(p.MAX_VOLT))}, ${esc(dash(p.LINES))} lines)`,
+    match: (q, p) => q.length >= 3 && norm(p.NAME).indexOf(q) >= 0 },
+  plants: { noun: "power plants", Noun: "Power plants", tab: "Plants", one: "power plant", z: 445, point: true, colorBy: "FUEL_GROUP", badgeField: "FUEL_GROUP", sortK: "OPERABLE_MW",
+    fixed: { FUEL_GROUP: FUEL_COLORS }, radius: p => 3 + Math.sqrt(Math.max(0, p.OPERABLE_MW || 0)) / 6,
+    legendNote: "Circle size scales with operable MW (EIA-860 2025). Texas coast only.",
+    title: p => `${dash(p.PLANT_NAME)} (${dash(p.OPERABLE_MW)} MW)`, tip: p => `${dash(p.PLANT_NAME)} · ${dash(p.OPERABLE_MW)} MW · ${dash(p.FUEL_GROUP)} · grid ${kv(p.GRID_VOLTAGE_KV)}`,
+    desc: p => `<b>${esc(dash(p.PLANT_NAME))}</b> (${esc(dash(p.OPERABLE_MW))} MW ${esc(dash(p.FUEL_GROUP))}, grid ${esc(kv(p.GRID_VOLTAGE_KV))})`,
+    match: (q, p) => String(p.PLANT_CODE) === q || (q.length >= 4 && norm(p.PLANT_NAME).indexOf(q) >= 0) },
+};
+const normLease = s => norm(s).replace(/^OCS-?/, "").replace(/^G/, "").replace(/^0+/, "");
 const DS = {};
-DS.leases = new Dataset("leases", window.DATA_LEASES, {
-  noun: "leases", Noun: "Leases", z: 400, line: false, colorBy: "LEASE_STAT", badgeField: "LEASE_STAT", sortK: "LEASE_NUMB",
-  fixed: { LEASE_STAT: { PRIMRY: "#4C78A8", UNIT: "#F58518", PROD: "#54A24B", DSO: "#E45756", SOP: "#B279A2", OPERNS: "#9D755D" } },
-  title: p => `Lease ${dash(p.LEASE_NUMB)} · ${dash(p.ACLABS)}`,
-  tip: (p, ds) => `Lease ${dash(p.LEASE_NUMB)} · ${dash(p.ACLABS)} · ${ds.disp(ds.colorBy, p[ds.colorBy])}`,
-  extraRows: p => isBlank(p.CURRENT_AR) ? "" : `<tr><td>Current area (ha)</td><td>${Math.round(p.CURRENT_AR * 0.40468564224).toLocaleString()}</td></tr>`,
-});
-DS.pipelines = new Dataset("pipelines", window.DATA_PIPELINES, {
-  noun: "pipeline segments", Noun: "Pipeline segments", z: 410, line: true, colorBy: "STATUS_COD", badgeField: "STATUS_COD", sortK: "SEGMENT_NU",
-  fixed: { STATUS_COD: PIPE_STATUS },
-  defaultExcl: [["STATUS_COD", ["REM", "R/R", "CNCL"]]],
-  legendNote: "Removed and cancelled segments are hidden by default (Filters, then Pipeline status). Line width scales with diameter.",
-  weight: p => { const d = parseFloat(p.PPL_SIZE_C); return 1.2 + (isNaN(d) ? 0 : Math.min(d, 36) / 10); },
-  title: p => `Segment ${dash(p.SEGMENT_NU)}${p.ROW_NUMBER ? " · ROW " + p.ROW_NUMBER : ""}`,
-  tip: (p, ds) => `Seg ${dash(p.SEGMENT_NU)} · ${dash(p.PROD_CODE)} ${isBlank(p.PPL_SIZE_C) ? "" : p.PPL_SIZE_C + '"'} · ${dash(p.STATUS_COD)} · ${dash(p.SDE_COMPAN)}`,
-});
+function makeDs(k) { const raw = window["DATA_" + k.toUpperCase()]; if (raw && !DS[k]) DS[k] = new Dataset(k, raw, CONF[k]); return DS[k]; }
 
-// tabs
-const tabsEl = document.getElementById("tabs");
+// tabs (lazy datasets load when their tab is opened)
+const tabsEl = document.getElementById("tabs"), tabBtns = {}, lazyEl = document.createElement("div");
+lazyEl.className = "note"; document.getElementById("panels").appendChild(lazyEl);
+let currentTab = "leases";
+const loading = {};
 function showTab(key) {
-  Object.keys(DS).forEach(k => { DS[k].panel.style.display = k === key ? "" : "none"; DS[k].tabBtn.classList.toggle("on", k === key); });
+  currentTab = key;
+  ORDER.forEach(k => { if (DS[k]) DS[k].panel.style.display = k === key ? "" : "none"; if (tabBtns[k]) tabBtns[k].classList.toggle("on", k === key); });
+  lazyEl.style.display = "none";
+  if (!DS[key] && INFO[key] && INFO[key].script) {
+    lazyEl.style.display = ""; lazyEl.textContent = `Loading ${CONF[key].noun}…`;
+    if (!loading[key]) {
+      loading[key] = true;
+      const s = document.createElement("script"); s.src = INFO[key].script;
+      s.onload = () => { makeDs(key); if (currentTab === key) showTab(key); };
+      document.head.appendChild(s);
+    }
+  }
 }
-Object.keys(DS).forEach(k => {
+ORDER.forEach(k => {
+  if (!INFO[k]) return;
   const b = document.createElement("button");
-  b.textContent = k === "leases" ? "Leases" : "Pipelines";
+  b.textContent = CONF[k].tab; b.title = INFO[k].title;
   b.onclick = () => showTab(k);
-  DS[k].tabBtn = b; tabsEl.appendChild(b);
+  tabBtns[k] = b; tabsEl.appendChild(b);
+  if (!CONF[k].lazy) makeDs(k);
 });
 showTab("leases");
-document.getElementById("srcLine").textContent =
-  `BOEM data: leases ${INFO.leases.source} (${INFO.leases.date}), pipelines ${INFO.pipelines.source} (${INFO.pipelines.date}). Unofficial viewer, not a BOEM product.`;
+const tq = location.search.match(/[?&]tab=(\w+)/);  // shareable: ?tab=substations
+if (tq && INFO[tq[1]]) showTab(tq[1]);
+document.getElementById("srcLine").textContent = "Offshore: BOEM leases, blocks, pipelines and platforms. Onshore: HIFLD power lines and substations, EIA-860 plants. Dates and links under About. Unofficial viewer.";
+document.getElementById("sources").innerHTML = "<b>Sources</b><br>" + ORDER.filter(k => INFO[k]).map(k => {
+  const i = INFO[k];
+  return `${esc(i.title)}: ${i.url ? `<a href="${esc(i.url)}" target="_blank" rel="noopener">${esc(i.source)}</a>` : esc(i.source)}; data date ${esc(i.date)}` +
+    `${i.fetched ? "; fetched " + esc(i.fetched) : ""}; ${i.count.toLocaleString()} features; ${esc(i.crs_source || "")}`;
+}).join("<br>") + "<br>BOEM Submerged Lands Act boundary (MMC_Layers/MapServer/8), fetched 2026-12-16.<br>Depth chart: NOAA ENC via the NOAA Chart Display Service (WMS).";
 
 // ---------- search ----------
-const normLease = s => norm(s).replace(/^OCS-?/, "").replace(/^G/, "").replace(/^0+/, "");
 let highlight = null;
 function find() {
   const q = norm(document.getElementById("q").value), msg = document.getElementById("searchMsg");
   if (highlight) { map.removeLayer(highlight); highlight = null; }
   if (!q) { msg.textContent = ""; return; }
-  const ql = normLease(q), LF = DS.leases.feats, PF = DS.pipelines.feats;
-  let lh = LF.filter(f => norm(f.properties.ACLABS) === q || (ql && normLease(f.properties.LEASE_NUMB) === ql));
-  const ph = PF.filter(f => String(f.properties.SEGMENT_NU) === q || norm(f.properties.ROW_NUMBER) === q);
-  if (!lh.length && !ph.length) lh = LF.filter(f => norm(f.properties.ACLABS).indexOf(q) === 0);
-  if (!lh.length && !ph.length) { msg.textContent = "No match."; return; }
-  highlight = L.geoJSON({ type: "FeatureCollection", features: lh.concat(ph).map(f => ({ type: "Feature", properties: {}, geometry: f.geometry })) },
-    { style: { color: "#ffd43b", weight: 4, fill: false }, interactive: false }).addTo(map);
+  const ql = normLease(q);
+  let hits = [];
+  Object.keys(DS).forEach(k => DS[k].feats.forEach(f => { if (CONF[k].match(q, f.properties, ql)) hits.push([DS[k], f]); }));
+  if (!hits.length && DS.leases) DS.leases.feats.forEach(f => { if (norm(f.properties.ACLABS).indexOf(q) === 0) hits.push([DS.leases, f]); });
+  if (!hits.length) { msg.textContent = "No match" + (DS.blocks ? "." : ". (Open the Blocks tab to search block labels too.)"); return; }
+  hits = hits.slice(0, 500);
+  highlight = L.geoJSON({ type: "FeatureCollection", features: hits.map(h => ({ type: "Feature", properties: {}, geometry: h[1].geometry })) },
+    { style: { color: "#ffd43b", weight: 4, fill: false }, interactive: false,
+      pointToLayer: (f, ll) => L.circleMarker(ll, { radius: 10, color: "#ffd43b", weight: 4, fill: false, interactive: false }) }).addTo(map);
   map.fitBounds(highlight.getBounds(), { maxZoom: 12, padding: [40, 40] });
-  const parts = [];
-  if (lh.length) parts.push(`${lh.length} lease${lh.length > 1 ? "s" : ""}`);
-  if (ph.length) parts.push(`${ph.length} pipeline segment${ph.length > 1 ? "s" : ""}`);
-  const hidden = lh.filter(f => !DS.leases.layerByFeature.has(f)).length + ph.filter(f => !DS.pipelines.layerByFeature.has(f)).length;
-  msg.textContent = parts.join(", ") + (hidden ? ` (${hidden} hidden by filters)` : "");
-  if (lh.length + ph.length === 1) {
-    const ds = lh.length ? DS.leases : DS.pipelines, f = lh.length ? lh[0] : ph[0], lyr = ds.layerByFeature.get(f);
+  const per = {};
+  hits.forEach(h => { per[h[0].key] = (per[h[0].key] || 0) + 1; });
+  const hidden = hits.filter(h => !h[0].layerByFeature.has(h[1])).length;
+  msg.textContent = Object.keys(per).map(k => `${per[k]} ${per[k] > 1 ? CONF[k].noun : CONF[k].one}`).join(", ") + (hidden ? ` (${hidden} hidden by filters)` : "");
+  if (hits.length === 1) {
+    const ds = hits[0][0], f = hits[0][1], lyr = ds.layerByFeature.get(f);
     if (lyr) lyr.openPopup(); else L.popup().setLatLng(highlight.getBounds().getCenter()).setContent(ds.popup(f.properties)).openOn(map);
   }
 }
@@ -584,28 +662,51 @@ const dm = (v, pos, neg) => { const a = Math.abs(v), d = Math.floor(a), m = (a -
 const coordsEl = document.getElementById("coords");
 map.on("mousemove", e => { const ll = e.latlng; coordsEl.textContent = `${ll.lat.toFixed(5)}, ${ll.lng.toFixed(5)} | ${dm(ll.lat, "N", "S")} ${dm(ll.lng, "E", "W")} (WGS84)`; });
 const kmTxt = d => `${d.toFixed(2)} km (${(d / 1.852).toFixed(2)} nmi)`;
-const activePipes = DS.pipelines.feats.filter(f => f.properties.STATUS_COD === "ACT");
+const pick = (k, pred) => DS[k] ? DS[k].feats.filter(pred) : [];
+const SPECIAL = [
+  ["Nearest ACTIVE pipeline", "pipelines", pick("pipelines", f => f.properties.STATUS_COD === "ACT")],
+  ["Nearest substation, 138 kV or more", "substations", pick("substations", f => (+f.properties.MAX_VOLT || 0) >= 138)],
+  ["Nearest 138 kV line", "transmission", pick("transmission", f => f.properties.VOLT_GROUP === "138 kV")],
+  ["Nearest line, 345 kV or more", "transmission", pick("transmission", f => (+f.properties.VOLTAGE || 0) >= 345)],
+];
+function inRing(x, y, ring) {
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const xi = ring[i][0], yi = ring[i][1], xj = ring[j][0], yj = ring[j][1];
+    if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+}
+function blockAt(lat, lng) {
+  if (!DS.blocks) return null;
+  return DS.blocks.feats.find(f => lng >= f.bb[0] && lng <= f.bb[2] && lat >= f.bb[1] && lat <= f.bb[3] &&
+    (f.geometry.type === "Polygon" ? [f.geometry.coordinates] : f.geometry.coordinates).some(poly => inRing(lng, lat, poly[0]))) || null;
+}
 map.on("click", e => {
   if (clickedFeature) { clickedFeature = false; return; }
-  const lat = e.latlng.lat, lng = e.latlng.lng, P = DS.pipelines, Ls = DS.leases;
-  const nl = Ls.visible ? nearest(Ls.shown, lat, lng) : null;
-  const np = P.visible ? nearest(P.shown, lat, lng) : null;
-  const na = nearest(activePipes, lat, lng);
-  const fp = segDistKm(lat, lng, [FREEPORT[1], FREEPORT[0]], [FREEPORT[1], FREEPORT[0]]);
-  const pp = x => `Seg <b>${esc(x.SEGMENT_NU)}</b> (${esc(dash(x.STATUS_COD))}, ${esc(dash(x.PROD_CODE))}${isBlank(x.PPL_SIZE_C) ? "" : " " + esc(x.PPL_SIZE_C) + '"'}, ${esc(dash(x.SDE_COMPAN))})`;
+  const lat = e.latlng.lat, lng = e.latlng.lng;
   let h = `<div class="pop"><b>${lat.toFixed(5)}, ${lng.toFixed(5)}</b><br>${dm(lat, "N", "S")} ${dm(lng, "E", "W")}<table style="margin-top:4px">`;
-  if (nl) h += `<tr><td>Nearest shown lease</td><td><b>${esc(dash(nl.f.properties.ACLABS))}</b> (${esc(dash(nl.f.properties.LEASE_NUMB))}, ${esc(dash(nl.f.properties.LEASE_STAT))}): ${kmTxt(nl.d)}</td></tr>`;
-  if (np) h += `<tr><td>Nearest shown pipeline</td><td>${pp(np.f.properties)}: ${kmTxt(np.d)}</td></tr>`;
-  if (na) h += `<tr><td>Nearest ACTIVE pipeline</td><td>${pp(na.f.properties)}: ${kmTxt(na.d)}</td></tr>`;
+  const blk = blockAt(lat, lng);
+  if (blk) h += `<tr><td>OCS block here</td><td>${CONF.blocks.desc(blk.properties)}</td></tr>`;
+  ORDER.forEach(k => {
+    if (k === "blocks" || !DS[k] || !DS[k].visible) return;
+    const n = nearest(DS[k].shown, lat, lng);
+    if (n) h += `<tr><td>Nearest shown ${CONF[k].one}</td><td>${CONF[k].desc(n.f.properties)}: ${kmTxt(n.d)}</td></tr>`;
+  });
+  SPECIAL.forEach(([label, k, feats]) => {
+    const n = nearest(feats, lat, lng);
+    if (n) h += `<tr><td>${label}</td><td>${CONF[k].desc(n.f.properties)}: ${kmTxt(n.d)}</td></tr>`;
+  });
   const nb = nearest(slaFeats, lat, lng);
   if (nb) h += `<tr><td>To state/federal boundary</td><td>${kmTxt(nb.d)}</td></tr>`;
-  h += `<tr><td>To Freeport pin</td><td>${kmTxt(fp)}</td></tr></table></div>`;
-  L.popup({ maxWidth: 440 }).setLatLng(e.latlng).setContent(h).openOn(map);
+  h += `<tr><td>To Freeport pin</td><td>${kmTxt(segDistKm(lat, lng, [FREEPORT[1], FREEPORT[0]], [FREEPORT[1], FREEPORT[0]]))}</td></tr></table>` +
+    `<div class="note">Straight-line distances, not cable route lengths. Nearness is not grid capacity.</div></div>`;
+  L.popup({ maxWidth: 480 }).setLatLng(e.latlng).setContent(h).openOn(map);
 });
 
 
 // ---------- start view: URL hash, else Freeport ----------
-document.getElementById("zGulf").onclick = () => map.fitBounds(DS.leases.layer.getBounds().extend(DS.pipelines.layer.getBounds()), { padding: [20, 20] });
+document.getElementById("zGulf").onclick = () => map.fitBounds([[24.5, -98], [30.6, -81.5]]);
 const hm = location.hash.match(/^#([\d.]+)\/(-?[\d.]+)\/(-?[\d.]+)/);
 if (hm) map.setView([+hm[2], +hm[3]], +hm[1]);
 else map.setView(FREEPORT, 9);
