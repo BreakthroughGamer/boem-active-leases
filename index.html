@@ -122,7 +122,13 @@
   
   <h2>Depth &amp; state/federal boundary</h2>
   <label class="vis"><input type="checkbox" id="chkChart"> NOAA nautical chart: depths in <b>feet</b></label>
-  <div class="row" id="chartOpRow" style="display:none"><span class="sub">Chart opacity</span><input type="range" id="chartOp" min="0.2" max="1" step="0.05" value="0.85" style="flex:1"></div>
+  <div id="chartOpts" style="display:none">
+    <div class="row"><span class="sub">Show</span><select id="chartMode" style="flex:1">
+      <option value="depths">Depths only (soundings, contours)</option>
+      <option value="full">Full chart (+ fairways, buoys, wrecks, restricted areas)</option>
+    </select></div>
+    <div class="row"><span class="sub">Chart opacity</span><input type="range" id="chartOp" min="0.2" max="1" step="0.05" value="0.85" style="flex:1"><span class="sub" id="chartStatus"></span></div>
+  </div>
   <label class="vis"><input type="checkbox" id="chkSla" checked> State/federal boundary (BOEM SLA line)</label>
   <div class="note">
     Depth units: NOAA chart soundings and contours are in <b>feet</b> (official NOAA ENC data; the chart loads more slowly).
@@ -193,14 +199,54 @@ L.control.layers({ "Esri Ocean": esriOcean, "OpenStreetMap": osm, "Esri Imagery"
 L.control.scale({ metric: true, imperial: true, position: "bottomright" }).addTo(map);
 
 // NOAA ENC chart (WMS; NOAA Chart Display Service, DisplayDepthUnits=2 = feet)
+// Drawn as one image per view, not as tiles: tiled ENC renders cut labels and symbols at every tile edge.
+// Service layers: 0 display info, 1 land/port, 2 depths, 3 seabed/obstructions/pipelines, 4 traffic routes,
+// 5 special areas, 6 buoys/lights, 7 small craft, 8 data quality ("U" ovals), 9 low accuracy ("?"),
+// 10 additional info, 11 shallow-water pattern, 12 overscale warning. 0 and 7-12 are display clutter here.
 map.createPane("chartPane").style.zIndex = 250;
-const chart = L.tileLayer.wms("https://gis.charttools.noaa.gov/arcgis/rest/services/MCS/NOAAChartDisplay/MapServer/exts/MaritimeChartService/WMSServer", {
-  layers: "0,1,2,3,4,5,6,7,8,9,10,11,12", styles: "", format: "image/png", transparent: true, version: "1.3.0",
-  tileSize: 512, pane: "chartPane", opacity: 0.85, maxZoom: 18, attribution: "Chart: NOAA Office of Coast Survey" });
-const chk = document.getElementById("chkChart"), opRow = document.getElementById("chartOpRow"), op = document.getElementById("chartOp");
-chk.onchange = () => { if (chk.checked) chart.addTo(map); else map.removeLayer(chart); opRow.style.display = chk.checked ? "" : "none"; };
-op.oninput = () => chart.setOpacity(+op.value);
-if (/[?&]chart=1\b/.test(location.search)) { chk.checked = true; chk.onchange(); }  // shareable: ?chart=1
+map.getPane("chartPane").style.pointerEvents = "none";
+const CHART_URL = "https://gis.charttools.noaa.gov/arcgis/rest/services/MCS/NOAAChartDisplay/MapServer/exts/MaritimeChartService/WMSServer";
+const CHART_LAYERS = { depths: "2", full: "1,2,3,4,5,6" };
+// HonorScamin=1: show every sounding the chart holds; the service default hides most of them below about 1:100,000
+const CHART_PARAMS = "&display_params=" + encodeURIComponent(JSON.stringify({ ECDISParameters: { version: "10.9.1",
+  DynamicParameters: { Parameter: [{ name: "HonorScamin", value: 1 }] } } }));
+const chk = document.getElementById("chkChart"), opts = document.getElementById("chartOpts"), op = document.getElementById("chartOp"),
+  modeSel = document.getElementById("chartMode"), chartStatus = document.getElementById("chartStatus");
+let chartCur = null, chartPend = null;
+function chartClear() {
+  [chartCur, chartPend].forEach(o => { if (o) map.removeLayer(o); });
+  chartCur = chartPend = null; chartStatus.textContent = "";
+}
+function chartRefresh() {
+  if (!chk.checked || !map._loaded) return;
+  // draw 25% past each edge so a pan doesn't show blank margins while the next image loads
+  const b = map.getBounds().pad(0.25), sz = map.getSize(), f = 1.5 * Math.min(window.devicePixelRatio || 1, 2);
+  let w = sz.x * f, h = sz.y * f; const k = Math.min(1, 4096 / Math.max(w, h)); w = Math.round(w * k); h = Math.round(h * k);
+  const sw = L.CRS.EPSG3857.project(b.getSouthWest()), ne = L.CRS.EPSG3857.project(b.getNorthEast());
+  const url = CHART_URL + "?service=WMS&request=GetMap&version=1.3.0&styles=&format=image/png&transparent=true&crs=EPSG:3857" +
+    "&layers=" + CHART_LAYERS[modeSel.value] + "&bbox=" + [sw.x, sw.y, ne.x, ne.y].map(v => v.toFixed(1)).join(",") +
+    "&width=" + w + "&height=" + h + CHART_PARAMS;
+  if (chartPend) map.removeLayer(chartPend);
+  // keep the old image up (it pans and zooms with the map) until the new one has fully loaded
+  const ov = chartPend = L.imageOverlay(url, b, { pane: "chartPane", opacity: 0, interactive: false,
+    attribution: "Chart: NOAA Office of Coast Survey" });
+  chartStatus.textContent = "loading…";
+  ov.once("load", () => {
+    if (chartPend !== ov) return;
+    if (chartCur) map.removeLayer(chartCur);
+    chartCur = ov; chartPend = null; ov.setOpacity(+op.value); chartStatus.textContent = "";
+  });
+  ov.once("error", () => { if (chartPend === ov) chartStatus.textContent = "NOAA chart did not load; try again"; });
+  ov.addTo(map);
+}
+map.on("moveend", chartRefresh);
+chk.onchange = () => { opts.style.display = chk.checked ? "" : "none"; if (chk.checked) chartRefresh(); else chartClear(); };
+modeSel.onchange = chartRefresh;
+op.oninput = () => { if (chartCur) chartCur.setOpacity(+op.value); };
+{ // shareable: ?chart=1 (depths only) or ?chart=full
+  const m = /[?&]chart=(1|full)\b/.exec(location.search);
+  if (m) { if (m[1] === "full") modeSel.value = "full"; chk.checked = true; chk.onchange(); }
+}
 
 // BOEM Submerged Lands Act (state/federal) boundary
 map.createPane("boundaryPane").style.zIndex = 420;
