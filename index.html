@@ -144,7 +144,8 @@
     Status explanations are plain-English summaries of BOEM/BSEE terms (30 CFR parts 250 and 556), not legal definitions.
     Geometry was shifted from NAD27 to WGS84 with a 3-parameter transform (about ±5 m). Pipeline lines are simplified to about 5 m
     and are fine for viewing and screening, but use BOEM/BSEE as-builts for crossing design.
-    Click a feature for all of its fields. Click open water for the coordinates and the nearest lease and pipelines.
+    Click a feature, or just beside a dot, for all of its fields. Click away from features for the coordinates and the
+    straight-line distance from that spot to the nearest lease, pipeline, power line, substation and plant.
     The map view is saved in the URL, so copy the link to share it.
     <div id="sources" style="margin-top:6px"></div>
   </div>
@@ -682,8 +683,25 @@ function blockAt(lat, lng) {
   return DS.blocks.feats.find(f => lng >= f.bb[0] && lng <= f.bb[2] && lat >= f.bb[1] && lat <= f.bb[3] &&
     (f.geometry.type === "Polygon" ? [f.geometry.coordinates] : f.geometry.coordinates).some(poly => inRing(lng, lat, poly[0]))) || null;
 }
+// A click within HIT_PX screen pixels of a dot (substation, plant, platform) opens that dot's details.
+const HIT_PX = 14, DOT_LAYERS = ["plants", "substations", "platforms"];
+function dotNear(cp) {
+  let best = null, bd = Infinity;
+  DOT_LAYERS.forEach(k => {
+    const ds = DS[k];
+    if (!ds || !ds.visible) return;
+    for (const f of ds.shown) {
+      const c = f.geometry.coordinates, p = map.latLngToContainerPoint([c[1], c[0]]);
+      const d = Math.hypot(p.x - cp.x, p.y - cp.y) - ds.conf.radius(f.properties);
+      if (d < bd) { bd = d; best = [ds, f]; }
+    }
+  });
+  return bd <= HIT_PX ? best : null;
+}
 map.on("click", e => {
   if (clickedFeature) { clickedFeature = false; return; }
+  const hit = dotNear(e.containerPoint);
+  if (hit) { const lyr = hit[0].layerByFeature.get(hit[1]); if (lyr) { lyr.openPopup(); return; } }
   const lat = e.latlng.lat, lng = e.latlng.lng;
   let h = `<div class="pop"><b>${lat.toFixed(5)}, ${lng.toFixed(5)}</b><br>${dm(lat, "N", "S")} ${dm(lng, "E", "W")}<table style="margin-top:4px">`;
   const blk = blockAt(lat, lng);
