@@ -6,9 +6,11 @@ A static browser map of two BOEM datasets for the Gulf Outer Continental Shelf:
 
 **Live map:** https://breakthroughgamer.github.io/boem-active-leases/
 
+- **Depth:** optional NOAA nautical chart (official ENC, depths in **feet**). Add `?chart=1` to the link to open with it on. Numbers printed on the Esri Ocean basemap are **metres** (coarse GEBCO model).
+- **State/federal boundary:** BOEM Submerged Lands Act line. State waters lie shoreward of it, federal OCS seaward.
 - Leases and Pipelines tabs. Colour each by any attribute and filter on every field.
 - Hover or tap ⓘ on a legend entry to read what each status means.
-- Click a feature to see all of its fields. Click open water for the coordinates and the distance to the nearest lease, the nearest pipeline and the nearest active pipeline.
+- Click a feature to see all of its fields. Click open water for the coordinates and the distance to the nearest lease, the nearest pipeline, the nearest active pipeline and the state/federal boundary.
 - Open a sortable table, or export the filtered features to CSV or GeoJSON.
 - Find a feature by lease number (`G38177`), block (`MI 528`), pipeline segment number or ROW number.
 - The view is stored in the URL, so a copied link opens the same view.

@@ -96,6 +96,7 @@
 <script src="vendor/leaflet/leaflet.js"></script>
 <script src="data_leases.js?v=d9360fce7f"></script>
 <script src="data_pipelines.js?v=667b7368b7"></script>
+<script src="data_boundary.js?v=8d63acc567"></script>
 </head>
 <body>
 <div id="err"></div>
@@ -113,6 +114,17 @@
   </div>
 
   
+  <h2>Depth &amp; state/federal boundary</h2>
+  <label class="vis"><input type="checkbox" id="chkChart"> NOAA nautical chart: depths in <b>feet</b></label>
+  <div class="row" id="chartOpRow" style="display:none"><span class="sub">Chart opacity</span><input type="range" id="chartOp" min="0.2" max="1" step="0.05" value="0.85" style="flex:1"></div>
+  <label class="vis"><input type="checkbox" id="chkSla" checked> State/federal boundary (BOEM SLA line)</label>
+  <div class="note">
+    Depth units: NOAA chart soundings and contours are in <b>feet</b> (official NOAA ENC data; the chart loads more slowly).
+    The small numbers printed on the Esri Ocean basemap are <b>metres</b> (from the coarse GEBCO model; not for engineering).
+    The black dashed line is BOEM's Submerged Lands Act boundary: state waters lie shoreward of it, federal OCS seaward.
+    Off Texas it sits about 3 marine leagues (about 9 nmi, 16.7 km) from the coast.
+  </div>
+
   <div class="tabs" id="tabs"></div>
   <div id="panels"></div>
 
@@ -168,6 +180,27 @@ esriOcean.addTo(map);
 L.control.layers({ "Esri Ocean": esriOcean, "OpenStreetMap": osm, "Esri Imagery": imagery },
   { "OpenSeaMap seamarks": seamarks }, { position: "topright" }).addTo(map);
 L.control.scale({ metric: true, imperial: true, position: "bottomright" }).addTo(map);
+
+// NOAA ENC chart (WMS; NOAA Chart Display Service, DisplayDepthUnits=2 = feet)
+map.createPane("chartPane").style.zIndex = 250;
+const chart = L.tileLayer.wms("https://gis.charttools.noaa.gov/arcgis/rest/services/MCS/NOAAChartDisplay/MapServer/exts/MaritimeChartService/WMSServer", {
+  layers: "0,1,2,3,4,5,6,7,8,9,10,11,12", styles: "", format: "image/png", transparent: true, version: "1.3.0",
+  tileSize: 512, pane: "chartPane", opacity: 0.85, maxZoom: 18, attribution: "Chart: NOAA Office of Coast Survey" });
+const chk = document.getElementById("chkChart"), opRow = document.getElementById("chartOpRow"), op = document.getElementById("chartOp");
+chk.onchange = () => { if (chk.checked) chart.addTo(map); else map.removeLayer(chart); opRow.style.display = chk.checked ? "" : "none"; };
+op.oninput = () => chart.setOpacity(+op.value);
+if (/[?&]chart=1\b/.test(location.search)) { chk.checked = true; chk.onchange(); }  // shareable: ?chart=1
+
+// BOEM Submerged Lands Act (state/federal) boundary
+map.createPane("boundaryPane").style.zIndex = 420;
+const slaFeats = (window.DATA_BOUNDARY ? window.DATA_BOUNDARY.features : []);
+slaFeats.forEach(f => { f.bb = bboxOf(f.geometry); });
+const sla = L.geoJSON(window.DATA_BOUNDARY || null, {
+  pane: "boundaryPane", renderer: L.canvas({ pane: "boundaryPane", tolerance: 4 }),
+  style: { color: "#000", weight: 2.5, dashArray: "10 5", opacity: 0.9 },
+}).bindTooltip(l => esc(`${l.feature.properties.name || "Boundary"} (BOEM, approved ${l.feature.properties.approved || "?"}). Shoreward: state waters. Seaward: federal OCS.`), { sticky: true });
+if (slaFeats.length) sla.addTo(map);
+document.getElementById("chkSla").onchange = e => { if (e.target.checked) sla.addTo(map); else map.removeLayer(sla); };
 
 // Freeport pin
 const pinIcon = L.divIcon({ className: "", iconSize: [26, 38], iconAnchor: [13, 37], popupAnchor: [0, -34],
@@ -564,6 +597,8 @@ map.on("click", e => {
   if (nl) h += `<tr><td>Nearest shown lease</td><td><b>${esc(dash(nl.f.properties.ACLABS))}</b> (${esc(dash(nl.f.properties.LEASE_NUMB))}, ${esc(dash(nl.f.properties.LEASE_STAT))}): ${kmTxt(nl.d)}</td></tr>`;
   if (np) h += `<tr><td>Nearest shown pipeline</td><td>${pp(np.f.properties)}: ${kmTxt(np.d)}</td></tr>`;
   if (na) h += `<tr><td>Nearest ACTIVE pipeline</td><td>${pp(na.f.properties)}: ${kmTxt(na.d)}</td></tr>`;
+  const nb = nearest(slaFeats, lat, lng);
+  if (nb) h += `<tr><td>To state/federal boundary</td><td>${kmTxt(nb.d)}</td></tr>`;
   h += `<tr><td>To Freeport pin</td><td>${kmTxt(fp)}</td></tr></table></div>`;
   L.popup({ maxWidth: 440 }).setLatLng(e.latlng).setContent(h).openOn(map);
 });
