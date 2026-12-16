@@ -22,6 +22,8 @@
              border-radius: 6px; box-shadow: 0 1px 6px rgba(0,0,0,.2); }
   h1 { font-size: 15px; margin: 0 0 2px; }
   .sub { color: #59636e; font-size: 12px; }
+  /* data canvases ignore the mouse; hitTest() in the script finds the feature under the cursor */
+  .leaflet-pane > canvas { pointer-events: none !important; }
   h2 { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: #59636e; margin: 14px 0 5px; display: flex; align-items: center; gap: 6px; }
   h2 .grow { flex: 1; }
   input, select { padding: 4px 6px; border: 1px solid #c9d1d9; border-radius: 5px; font: inherit; background: #fff; min-width: 0; }
@@ -253,9 +255,13 @@ map.createPane("boundaryPane").style.zIndex = 420;
 const slaFeats = (window.DATA_BOUNDARY ? window.DATA_BOUNDARY.features : []);
 slaFeats.forEach(f => { f.bb = bboxOf(f.geometry); });
 const sla = L.geoJSON(window.DATA_BOUNDARY || null, {
-  pane: "boundaryPane", renderer: L.canvas({ pane: "boundaryPane", tolerance: 4 }),
+  pane: "boundaryPane", renderer: L.canvas({ pane: "boundaryPane" }),
   style: { color: "#000", weight: 2.5, dashArray: "10 5", opacity: 0.9 },
-}).bindTooltip(l => esc(`${l.feature.properties.name || "Boundary"} (BOEM, approved ${l.feature.properties.approved || "?"}). Shoreward: state waters. Seaward: federal OCS.`), { sticky: true });
+  onEachFeature: (f, l) => {
+    const t = esc(`${f.properties.name || "Boundary"} (BOEM, approved ${f.properties.approved || "?"}). Shoreward: state waters. Seaward: federal OCS.`);
+    l.bindTooltip(t, { sticky: true }); l.bindPopup(`<b>State/federal boundary</b><br>${t}`, { maxWidth: 360 });
+  },
+});
 if (slaFeats.length) sla.addTo(map);
 document.getElementById("chkSla").onchange = e => { if (e.target.checked) sla.addTo(map); else map.removeLayer(sla); };
 
@@ -307,7 +313,7 @@ function nearest(feats, lat, lng) {
 
 // ---------- dataset ----------
 const drawer = document.getElementById("drawer");
-let drawerDs = null, clickedFeature = false;
+let drawerDs = null;
 
 class Dataset {
   constructor(key, raw, conf) {
@@ -340,7 +346,6 @@ class Dataset {
         self.layerByFeature.set(f, layer);
         layer.bindTooltip(() => esc(conf.tip(f.properties, self)), { sticky: true });
         layer.bindPopup(() => self.popup(f.properties), { maxWidth: 420, maxHeight: 380 });
-        layer.on("click", () => { clickedFeature = true; });
         layer.on("mouseover", () => layer.setStyle(conf.line ? { weight: self.styleOf(f).weight + 3, opacity: 1 }
           : conf.point ? { weight: 3, color: "#000" } : { weight: 2.5, fillOpacity: 0.65 }));
         layer.on("mouseout", () => self.layer.resetStyle(layer));
@@ -729,26 +734,97 @@ function blockAt(lat, lng) {
   return DS.blocks.feats.find(f => lng >= f.bb[0] && lng <= f.bb[2] && lat >= f.bb[1] && lat <= f.bb[3] &&
     (f.geometry.type === "Polygon" ? [f.geometry.coordinates] : f.geometry.coordinates).some(poly => inRing(lng, lat, poly[0]))) || null;
 }
-// A click within HIT_PX screen pixels of a dot (substation, plant, platform) opens that dot's details.
-const HIT_PX = 14, DOT_LAYERS = ["plants", "substations", "platforms"];
-function dotNear(cp) {
-  let best = null, bd = Infinity;
-  DOT_LAYERS.forEach(k => {
-    const ds = DS[k];
-    if (!ds || !ds.visible) return;
-    for (const f of ds.shown) {
-      const c = f.geometry.coordinates, p = map.latLngToContainerPoint([c[1], c[0]]);
-      const d = Math.hypot(p.x - cp.x, p.y - cp.y) - ds.conf.radius(f.properties);
-      if (d < bd) { bd = d; best = [ds, f]; }
-    }
-  });
-  return bd <= HIT_PX ? best : null;
+// ---------- hit testing for click and hover ----------
+// Each dataset draws on its own canvas, and the top canvas would swallow every click and hover on the map,
+// so the canvases ignore the mouse (CSS) and the feature under the cursor is found here, in this order:
+// a dot right under the cursor, a line within a few pixels, a dot within HIT_PX (click only), an area.
+const DOT_PX = 2, LINE_PX = 5, HIT_PX = 14;
+const slaLayer = new Map(); sla.eachLayer(l => slaLayer.set(l.feature, l));
+function segPx(p, a, b) {
+  const dx = b.x - a.x, dy = b.y - a.y, L2 = dx * dx + dy * dy;
+  const t = L2 ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / L2)) : 0;
+  return Math.hypot(p.x - a.x - t * dx, p.y - a.y - t * dy);
 }
+function hitTest(cp, click) {
+  const ll = map.containerPointToLatLng(cp), far = map.containerPointToLatLng([cp.x + 50, cp.y + 50]);
+  const dLng = Math.abs(far.lng - ll.lng) / 50, dLat = Math.abs(far.lat - ll.lat) / 50;  // degrees per pixel
+  const near = (bb, px) => ll.lng >= bb[0] - px * dLng && ll.lng <= bb[2] + px * dLng && ll.lat >= bb[1] - px * dLat && ll.lat <= bb[3] + px * dLat;
+  const P = c => map.latLngToContainerPoint([c[1], c[0]]);
+  const vis = ORDER.map(k => DS[k]).filter(ds => ds && ds.visible).sort((a, b) => b.conf.z - a.conf.z);
+  const out = (ds, f) => { const lyr = ds ? ds.layerByFeature.get(f) : slaLayer.get(f); return lyr ? { ds, f, lyr } : null; };
+  // dots: distance from the cursor to the dot's edge, in pixels
+  let dot = null, dotD = Infinity;
+  for (const ds of vis) if (ds.conf.point) for (const f of ds.shown) {
+    const r = ds.conf.radius(f.properties);
+    if (!near(f.bb, r + HIT_PX)) continue;
+    const p = P(f.geometry.coordinates), d = Math.hypot(p.x - cp.x, p.y - cp.y) - r;
+    if (d < dotD) { dotD = d; dot = [ds, f]; }
+  }
+  if (dot && dotD <= DOT_PX) return out(dot[0], dot[1]);
+  // lines, including the state/federal boundary: distance to the line's edge
+  let line = null, lineD = Infinity;
+  const sets = vis.filter(ds => ds.conf.line).map(ds => [ds, ds.shown, p => ds.conf.weight(p)]);
+  if (map.hasLayer(sla)) sets.push([null, slaFeats, () => -1]);  // boundary: thinner hit width, so a crossing pipeline wins
+  for (const [ds, feats, wt] of sets) for (const f of feats) {
+    const half = wt(f.properties) / 2;
+    if (!near(f.bb, LINE_PX + half)) continue;
+    for (const part of partsOf(f.geometry)) {
+      let a = P(part[0]);
+      for (let i = 1; i < part.length; i++) {
+        const b = P(part[i]), d = segPx(cp, a, b) - half;
+        if (d < lineD) { lineD = d; line = [ds, f]; }
+        a = b;
+      }
+    }
+  }
+  if (line && lineD <= LINE_PX) return out(line[0], line[1]);
+  if (click && dot && dotD <= HIT_PX) return out(dot[0], dot[1]);
+  // areas (leases, blocks): inside the polygon and not in a hole
+  for (const ds of vis) if (!ds.conf.line && !ds.conf.point) for (const f of ds.shown) {
+    if (!near(f.bb, 0)) continue;
+    const polys = f.geometry.type === "Polygon" ? [f.geometry.coordinates] : f.geometry.coordinates;
+    if (polys.some(poly => inRing(ll.lng, ll.lat, poly[0]) && !poly.slice(1).some(h => inRing(ll.lng, ll.lat, h)))) return out(ds, f);
+  }
+  return null;
+}
+// hover: highlight and tooltip of the feature under the cursor (once per animation frame)
+let hovered = null, hoverRaf = 0, lastMove = null;
+function setHover(lyr, e) {
+  if (lyr !== hovered) {
+    if (hovered) hovered.fire("mouseout");
+    hovered = lyr;
+    if (lyr) lyr.fire("mouseover", { latlng: e.latlng, originalEvent: e.originalEvent });
+    map.getContainer().style.cursor = lyr ? "pointer" : "";
+  }
+  if (lyr) lyr.fire("mousemove", { latlng: e.latlng, originalEvent: e.originalEvent });
+}
+map.on("mousemove", e => {
+  lastMove = e;
+  if (!hoverRaf) hoverRaf = requestAnimationFrame(() => {
+    hoverRaf = 0;
+    const ev = lastMove;
+    if (ev.originalEvent && ev.originalEvent.buttons) return;  // dragging the map
+    const h = hitTest(ev.containerPoint, false);
+    setHover(h && h.lyr, ev);
+  });
+});
+map.on("mouseout movestart", () => setHover(null, {}));
 map.on("click", e => {
-  if (clickedFeature) { clickedFeature = false; return; }
-  const hit = dotNear(e.containerPoint);
-  if (hit) { const lyr = hit[0].layerByFeature.get(hit[1]); if (lyr) { lyr.openPopup(); return; } }
-  const lat = e.latlng.lat, lng = e.latlng.lng;
+  const hit = hitTest(e.containerPoint, true);
+  if (!hit) return distPopup(e.latlng);
+  if (hit.ds && hit.ds.conf.point) return hit.lyr.openPopup();
+  if (hit.ds && !hit.ds.conf.line) {
+    // leases and blocks cover most of the water, so keep the distance readout one click away
+    const p = L.popup({ maxWidth: 420, maxHeight: 380 }).setLatLng(e.latlng)
+      .setContent(hit.ds.popup(hit.f.properties) + `<div style="margin-top:6px"><a href="#" class="distlink">Distances from this point</a></div>`).openOn(map);
+    const a = p.getElement() && p.getElement().querySelector(".distlink");
+    if (a) a.onclick = ev => { ev.preventDefault(); distPopup(e.latlng); };
+    return;
+  }
+  hit.lyr.openPopup(e.latlng);
+});
+function distPopup(latlng) {
+  const lat = latlng.lat, lng = latlng.lng;
   let h = `<div class="pop"><b>${lat.toFixed(5)}, ${lng.toFixed(5)}</b><br>${dm(lat, "N", "S")} ${dm(lng, "E", "W")}<table style="margin-top:4px">`;
   const blk = blockAt(lat, lng);
   if (blk) h += `<tr><td>OCS block here</td><td>${CONF.blocks.desc(blk.properties)}</td></tr>`;
@@ -765,8 +841,8 @@ map.on("click", e => {
   if (nb) h += `<tr><td>To state/federal boundary</td><td>${kmTxt(nb.d)}</td></tr>`;
   h += `<tr><td>To Freeport pin</td><td>${kmTxt(segDistKm(lat, lng, [FREEPORT[1], FREEPORT[0]], [FREEPORT[1], FREEPORT[0]]))}</td></tr></table>` +
     `<div class="note">Straight-line distances, not cable route lengths. Nearness is not grid capacity.</div></div>`;
-  L.popup({ maxWidth: 480 }).setLatLng(e.latlng).setContent(h).openOn(map);
-});
+  L.popup({ maxWidth: 480 }).setLatLng(latlng).setContent(h).openOn(map);
+}
 
 
 // ---------- start view: URL hash, else Freeport ----------
