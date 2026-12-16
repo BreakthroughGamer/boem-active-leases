@@ -1,15 +1,19 @@
-# Gulf OCS Active Leases: unofficial viewer
+# Gulf OCS Leases & Pipelines: unofficial viewer
 
-A static browser map of BOEM's **Active Lease Polygons** for the Gulf Outer Continental Shelf (data date 2026-12-01, 1,805 leases).
+A static browser map of two BOEM datasets for the Gulf Outer Continental Shelf:
+- **Active Lease Polygons** (data date 2026-12-01; 1,805 leases);
+- **Pipeline segments** (`ppl_arcs`, updated 2026-12-01; 15,592 segments).
 
 **Live map:** https://breakthroughgamer.github.io/boem-active-leases/
 
-- Colour leases by any attribute, and filter on every field: status, area, dates, acreage, royalty, bid system, sale and more.
-- Click a lease to see all of its fields, with the BOEM field definitions on hover.
-- Open a sortable table, or export the filtered leases to CSV or GeoJSON.
-- Find a lease by number (`G38177`) or by block (`MI 528`, `GC`).
+- Leases and Pipelines tabs. Colour each by any attribute and filter on every field.
+- Hover or tap ⓘ on a legend entry to read what each status means.
+- Click a feature to see all of its fields. Click open water for the coordinates and the distance to the nearest lease, the nearest pipeline and the nearest active pipeline.
+- Open a sortable table, or export the filtered features to CSV or GeoJSON.
+- Find a feature by lease number (`G38177`), block (`MI 528`), pipeline segment number or ROW number.
 - The view is stored in the URL, so a copied link opens the same view.
+- Everything (Leaflet and the data) is served from this repo. Only the basemap tiles come from outside.
 
-**Data:** BOEM "Active Lease Polygons" shapefile (`al_20261201`) from the [BOEM Data Center](https://www.data.boem.gov/). Polygons were converted from NAD27 to WGS84 with a 3-parameter datum shift (about ±5 m).
+**Data:** BOEM shapefiles from the [BOEM Data Center](https://www.data.boem.gov/), converted from NAD27 to WGS84 with a 3-parameter datum shift (about ±5 m). Pipeline lines are simplified to about 5 m: good for viewing and screening, not for crossing design. Status explanations are plain-English summaries, not legal definitions.
 
-This is not a BOEM product. Check the source data before using it for anything official.
+This is not a BOEM product. Check the source data before using it for anything official. Leaflet is © Volodymyr Agafonkin (BSD-2-Clause, see `vendor/leaflet/LICENSE`).
