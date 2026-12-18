@@ -79,6 +79,7 @@
   .badge { display: inline-block; padding: 0 5px; border-radius: 3px; color: #fff; font-size: 11px; vertical-align: middle; }
   .pinlabel { font-weight: 700; font-size: 12px; }
   @media (max-width: 760px) { body { flex-direction: column; } #side { width: 100%; height: 42vh; border-right: 0; border-bottom: 1px solid #d0d7de; } }
+.ovt{width:100%;border-collapse:collapse;font-size:12px;margin:6px 0}.ovt td,.ovt th{padding:2px 4px;border-bottom:1px solid #e9ecef;text-align:left}.ovt tr[data-r]:hover{background:#fff4e6}
 </style>
 <script>
   // Make any load or script failure visible instead of a blank page.
@@ -104,6 +105,10 @@
 <script src="data_transmission.js?v=83f687d98a"></script>
 <script src="data_substations.js?v=83e62ed22f"></script>
 <script src="data_plants.js?v=a82b1bd26e"></script>
+<script src="data_navzones.js?v=fdb393352c"></script>
+<script src="data_wells.js?v=d522b33286"></script>
+<script src="data_statelines.js?v=fa6565912a"></script>
+<script src="data_hazards.js?v=bf64bb6660"></script>
 <script src="data_boundary.js?v=8d63acc567"></script>
 </head>
 <body>
@@ -151,7 +156,7 @@
     line or substation is not evidence of grid capacity. Both need separate verification (BOEM; ERCOT and the utility).
     Status explanations are plain-English summaries of BOEM/BSEE terms (30 CFR parts 250 and 556), not legal definitions.
     Geometry was shifted from NAD27 to WGS84 with a 3-parameter transform (about ±5 m). Pipeline lines are simplified to about 5 m
-    and are fine for viewing and screening, but use BOEM/BSEE as-builts for crossing design.
+    and are fine for viewing and first-pass review, but use BOEM/BSEE as-builts for crossing design.
     Click a feature, or just beside a dot, for all of its fields. Click away from features for the coordinates and the
     straight-line distance from that spot to the nearest lease, pipeline, power line, substation and plant.
     The map view is saved in the URL, so copy the link to share it.
@@ -170,7 +175,7 @@
 if (!window.L) showErr("The map library did not load. Try a hard refresh (Ctrl+F5), or another browser or network.");
 if (!window.DATA_LEASES || !window.DATA_PIPELINES) showErr("The map data did not load. Try a hard refresh (Ctrl+F5).");
 
-const INFO = {"leases": {"source": "al_20261201", "date": "2026-12-01", "count": 1805, "title": "BOEM Active Lease Polygons", "url": "https://www.data.boem.gov/Mapping/Files/actlease.zip", "fetched": null, "crs_source": "NAD27 geographic, shifted to WGS84"}, "blocks": {"source": "blocks", "date": "2019-11-13", "count": 29102, "title": "BOEM OCS lease blocks", "url": "https://www.data.boem.gov/Mapping/Files/blocks.zip", "fetched": "2026-12-16", "crs_source": "NAD27 geographic", "script": "data_blocks.js?v=55044199a8"}, "pipelines": {"source": "ppl_arcs", "date": "2026-12-01", "count": 15592, "title": "BOEM pipeline segments", "url": "https://www.data.boem.gov/Mapping/Files/ppl_arcs.zip", "fetched": null, "crs_source": "NAD27 geographic, shifted to WGS84"}, "platforms": {"source": "platform", "date": "2026-12-01", "count": 7317, "title": "BOEM platform structures", "url": "https://www.data.boem.gov/Mapping/Files/platform.zip", "fetched": "2026-12-16", "crs_source": "NAD27 geographic"}, "transmission": {"source": "hifld_transmission_txcoast.geojson", "date": "source data to 2024-09-26", "count": 2171, "title": "HIFLD electric power transmission lines (Texas coast)", "url": "https://services2.arcgis.com/FiaPA4ga0iQKduv3/arcgis/rest/services/US_Electric_Power_Transmission_Lines/FeatureServer/0", "fetched": "2026-12-16", "crs_source": "WGS84 (EPSG:4326)"}, "substations": {"source": "hifld_substations_txcoast.geojson", "date": "source data to 2020-04-14", "count": 1484, "title": "HIFLD electric substations (Texas coast; source data 2020)", "url": "https://services.arcgis.com/HQ0xoN0EzDPBOEci/ArcGIS/rest/services/Substations/FeatureServer/0", "fetched": "2026-12-16", "crs_source": "WGS84 (EPSG:4326)"}, "plants": {"source": "eia8602025.zip", "date": "EIA-860 2025", "count": 362, "title": "EIA-860 power plants (operable generators, Texas coast)", "url": "https://www.eia.gov/electricity/data/eia860/xls/eia8602025.zip", "fetched": "2026-12-16", "crs_source": "WGS84 lat/lon in plant table"}};
+const INFO = {"leases": {"source": "al_20261201", "date": "2026-12-01", "count": 1805, "title": "BOEM Active Lease Polygons", "url": "https://www.data.boem.gov/Mapping/Files/actlease.zip", "fetched": null, "crs_source": "NAD27 geographic, shifted to WGS84"}, "blocks": {"source": "blocks", "date": "2019-11-13", "count": 29102, "title": "BOEM OCS lease blocks", "url": "https://www.data.boem.gov/Mapping/Files/blocks.zip", "fetched": "2026-12-16", "crs_source": "NAD27 geographic", "script": "data_blocks.js?v=55044199a8"}, "pipelines": {"source": "ppl_arcs", "date": "2026-12-01", "count": 15592, "title": "BOEM pipeline segments", "url": "https://www.data.boem.gov/Mapping/Files/ppl_arcs.zip", "fetched": null, "crs_source": "NAD27 geographic, shifted to WGS84"}, "platforms": {"source": "platform", "date": "2026-12-01", "count": 7317, "title": "BOEM platform structures", "url": "https://www.data.boem.gov/Mapping/Files/platform.zip", "fetched": "2026-12-16", "crs_source": "NAD27 geographic"}, "transmission": {"source": "hifld_transmission_txcoast.geojson", "date": "source data to 2024-09-26", "count": 2171, "title": "HIFLD electric power transmission lines (Texas coast)", "url": "https://services2.arcgis.com/FiaPA4ga0iQKduv3/arcgis/rest/services/US_Electric_Power_Transmission_Lines/FeatureServer/0", "fetched": "2026-12-16", "crs_source": "WGS84 (EPSG:4326)"}, "substations": {"source": "hifld_substations_txcoast.geojson", "date": "source data to 2020-04-14", "count": 1484, "title": "HIFLD electric substations (Texas coast; source data 2020)", "url": "https://services.arcgis.com/HQ0xoN0EzDPBOEci/ArcGIS/rest/services/Substations/FeatureServer/0", "fetched": "2026-12-16", "crs_source": "WGS84 (EPSG:4326)"}, "plants": {"source": "eia8602025.zip", "date": "EIA-860 2025", "count": 362, "title": "EIA-860 power plants (operable generators, Texas coast)", "url": "https://www.eia.gov/electricity/data/eia860/xls/eia8602025.zip", "fetched": "2026-12-16", "crs_source": "WGS84 lat/lon in plant table"}, "tracts": {"source": "tracts", "date": "fetched 2026-12-18", "count": 4897, "title": "Texas GLO state submerged-land tracts (Gulf)", "url": "https://services1.arcgis.com/YWG34dhJxrbxQWdF/arcgis/rest/services/Texas_Submerged_Land_Tracts/FeatureServer", "fetched": "2026-12-18", "crs_source": "WGS84 (EPSG:4326)", "script": "data_tracts.js?v=8f5b4cde0f"}, "navzones": {"source": "navzones", "date": "fetched 2026-12-18", "count": 158, "title": "NOAA chart areas: fairways, anchorages, dumping grounds, reefs, restricted areas", "url": "https://encdirect.noaa.gov/arcgis/rest/services/encdirect/enc_coastal/MapServer", "fetched": "2026-12-18", "crs_source": "WGS84 (EPSG:4326)"}, "wells": {"source": "wells", "date": "fetched 2026-12-18", "count": 2415, "title": "Texas RRC wells in state waters (Gulf tracts)", "url": "https://gis.rrc.texas.gov/server/rest/services/rrc_public/RRC_Public_Viewer_Srvs/MapServer/1", "fetched": "2026-12-18", "crs_source": "WGS84 (EPSG:4326)"}, "statelines": {"source": "statelines", "date": "fetched 2026-12-18", "count": 842, "title": "Texas RRC pipelines and GLO easements in state waters", "url": "https://gis.rrc.texas.gov/server/rest/services/rrc_public/RRC_Public_Viewer_Srvs/MapServer", "fetched": "2026-12-18", "crs_source": "WGS84 (EPSG:4326)"}, "hazards": {"source": "hazards", "date": "fetched 2026-12-18", "count": 1193, "title": "Charted wrecks, obstructions and structures (NOAA ENC, Texas GLO)", "url": "https://encdirect.noaa.gov/arcgis/rest/services/encdirect/enc_coastal/MapServer", "fetched": "2026-12-18", "crs_source": "WGS84 (EPSG:4326)"}};
 const OV = null;
 const FREEPORT = [28.9539, -95.3597];  // Freeport, TX (city; 28°57'14"N 95°21'35"W)
 
@@ -594,7 +599,16 @@ const FUEL_COLORS = { "Gas": "#fdae61", "Coal": "#4d4d4d", "Nuclear": "#9467bd",
 const CAPACITY_WARN = "Being near a line or substation says nothing about spare capacity. Connecting a large load needs an ERCOT " +
   "large-load interconnection study with the utility. Use this to find places to ask about, not as an answer.";
 const kv = v => isBlank(v) ? "?" : `${v} kV`;
-const ORDER = ["leases", "blocks", "pipelines", "platforms", "transmission", "substations", "plants"];
+const ORDER = ["leases", "blocks", "pipelines", "platforms", "transmission", "substations", "plants",
+  "navzones", "tracts", "wells", "statelines", "hazards"];
+const ZONE_COLORS = { "Shipping safety fairway": "#c2185b", "Fairway anchorage": "#7b1fa2", "Anchorage area": "#ab47bc",
+  "Channel / channel fairway": "#455a64", "Traffic separation scheme": "#d81b60", "Precautionary area": "#f06292",
+  "Dredged-material site (spoil ground)": "#8d6e63", "Dumping ground (explosives / chemical)": "#4e342e",
+  "Fish haven / artificial reef": "#00897b", "Ecological reserve": "#43a047", "Offshore safety zone": "#ff7043",
+  "Restricted area": "#e53935", "Military practice area": "#b71c1c", "Cable area": "#3949ab", "Pipeline area": "#6d4c41",
+  "Obstruction area": "#757575" };
+const STATE_WARN = "<b>State waters (Texas).</b> Out to about 3 marine leagues (16.7 km) the seabed belongs to Texas and is " +
+  "leased by the General Land Office and School Land Board, not BOEM. Federal permits (USACE, EPA, Coast Guard) still apply.";
 const CONF = {
   leases: { noun: "leases", Noun: "Leases", tab: "Leases", one: "lease", z: 400, colorBy: "LEASE_STAT", badgeField: "LEASE_STAT", sortK: "LEASE_NUMB",
     fixed: { LEASE_STAT: { PRIMRY: "#4C78A8", UNIT: "#F58518", PROD: "#54A24B", DSO: "#E45756", SOP: "#B279A2", OPERNS: "#9D755D" } },
@@ -639,6 +653,47 @@ const CONF = {
     title: p => `${dash(p.PLANT_NAME)} (${dash(p.OPERABLE_MW)} MW)`, tip: p => `${dash(p.PLANT_NAME)} · ${dash(p.OPERABLE_MW)} MW · ${dash(p.FUEL_GROUP)} · grid ${kv(p.GRID_VOLTAGE_KV)}`,
     desc: p => `<b>${esc(dash(p.PLANT_NAME))}</b> (${esc(dash(p.OPERABLE_MW))} MW ${esc(dash(p.FUEL_GROUP))}, grid ${esc(kv(p.GRID_VOLTAGE_KV))})`,
     match: (q, p) => String(p.PLANT_CODE) === q || (q.length >= 4 && norm(p.PLANT_NAME).indexOf(q) >= 0) },
+  navzones: { noun: "chart areas", Noun: "Chart areas", tab: "Nav zones", one: "chart area", z: 395, colorBy: "ZONE", badgeField: "ZONE", sortK: "ZONE",
+    fixed: { ZONE: ZONE_COLORS }, polyStyle: { weight: 1.6, fillOpacity: 0.16 },
+    warn: "From NOAA electronic navigational charts (coastal band, Texas coast). Fairways and anchorages are set in 33 CFR 166.200. " +
+      "Charts show where ships go and what is on the seabed; they are not a survey.",
+    title: p => `${dash(p.ZONE)}${p.NAME ? ": " + p.NAME : ""}`, tip: p => `${dash(p.ZONE)}${p.NAME ? " · " + p.NAME : ""}`,
+    desc: p => `<b>${esc(dash(p.ZONE))}</b>${p.NAME ? " (" + esc(p.NAME) + ")" : ""}`,
+    match: (q, p) => q.length >= 4 && norm(p.NAME).indexOf(q) >= 0 },
+  tracts: { noun: "state tracts", Noun: "State tracts", tab: "State tracts", one: "state tract", z: 392, lazy: true, colorBy: "OG_FLAG", badgeField: "OG_FLAG", sortK: "TRACT_NUMBER",
+    fixed: { OG_FLAG: { "No active O&G lease": "#ffffff", "Active O&G lease": "#54A24B", "Active O&G unit": "#F58518" } },
+    polyStyle: { color: "#2b6f8f", weight: 0.7, fillOpacity: 0.25 },
+    warn: STATE_WARN + " <b>No active oil and gas lease does not mean available.</b> Tract numbers repeat between offshore areas.",
+    title: p => `${dash(p.AREA)} Tract ${dash(p.TRACT_NUMBER)}${p.PART && p.PART !== "ALL" ? ", " + p.PART : ""}`,
+    tip: p => `${dash(p.AREA)} Tract ${dash(p.TRACT_NUMBER)}${p.PART && p.PART !== "ALL" ? " " + p.PART : ""} · ${dash(p.OG_FLAG)}`,
+    desc: p => `<b>Tract ${esc(dash(p.TRACT_NUMBER))}</b> ${esc(dash(p.AREA))} (${esc(dash(p.OG_FLAG))})`,
+    match: (q, p) => !isBlank(p.TRACT_NUMBER) && (q === "TRACT" + norm(p.TRACT_NUMBER) || q === "ST" + norm(p.TRACT_NUMBER)) },
+  wells: { noun: "wells", Noun: "Wells", tab: "State wells", one: "well", z: 435, point: true, hidden: true, colorBy: "WELL_GROUP", badgeField: "WELL_GROUP", sortK: "API",
+    fixed: { WELL_GROUP: { "Producing / shut-in": "#d62728", "Permitted, not drilled": "#ff7f0e", "Plugged well or dry hole": "#7f7f7f",
+      "Cancelled location (never drilled)": "#d9d9d9", "Other": "#9467bd" } },
+    defaultExcl: [["WELL_GROUP", ["Cancelled location (never drilled)"]]], radius: () => 3,
+    warn: STATE_WARN + " Wells are Texas Railroad Commission locations inside the GLO Gulf tracts. Cancelled locations are hidden by default.",
+    title: p => `Well ${dash(p.API)}`, tip: p => `Well ${dash(p.API)} · ${dash(p.WELL_TYPE)}`,
+    desc: p => `<b>API ${esc(dash(p.API))}</b> (${esc(dash(p.WELL_TYPE))})`, match: (q, p) => norm(p.API) === q },
+  statelines: { noun: "state pipelines and easements", Noun: "State pipelines and easements", tab: "State pipes", one: "state pipeline or easement",
+    z: 412, line: true, hidden: true, colorBy: "KIND", badgeField: "KIND", sortK: "OPERATOR",
+    fixed: { KIND: { "RRC pipeline in service": "#d62728", "RRC pipeline abandoned": "#8c564b", "RRC pipeline, permit revoked": "#c49c94",
+      "GLO easement: pipeline": "#fd8d3c", "GLO easement: electric / telecom": "#3182bd", "GLO easement: inactive pipeline": "#bdbdbd",
+      "GLO easement: other": "#969696" } },
+    weight: p => { const d = parseFloat(p.DIAMETER_IN); return 1.2 + (isNaN(d) ? 0.4 : Math.min(d, 36) / 10); },
+    warn: STATE_WARN + " Texas RRC T-4 pipelines and GLO easements that reach the Gulf tracts. They overlap with BOEM's pipeline " +
+      "layer where lines cross into federal waters.",
+    title: p => `${dash(p.KIND)}: ${dash(p.OPERATOR)}`, tip: p => `${dash(p.KIND)} · ${dash(p.OPERATOR)}${isBlank(p.DIAMETER_IN) ? "" : " · " + p.DIAMETER_IN + '"'}`,
+    desc: p => `<b>${esc(dash(p.KIND))}</b> (${esc(dash(p.OPERATOR))}${isBlank(p.COMMODITY) ? "" : ", " + esc(p.COMMODITY)})`,
+    match: (q, p) => norm(p.PERMIT) === q },
+  hazards: { noun: "charted hazards and structures", Noun: "Charted hazards and structures", tab: "Hazards", one: "charted hazard",
+    z: 437, point: true, hidden: true, colorBy: "TYPE", badgeField: "TYPE", sortK: "TYPE",
+    fixed: { TYPE: { "Wreck": "#6a3d9a", "Obstruction": "#b15928", "Fish haven / artificial reef": "#00897b",
+      "Charted platform": "#111111", "GLO-inventoried structure": "#525252" } }, radius: () => 3.5,
+    warn: "Wrecks, obstructions and platforms from NOAA charts (Texas coast), and structures in the Texas GLO offshore inventory. " +
+      "Charts miss small or buried objects; a site needs its own seabed survey.",
+    title: p => `${dash(p.TYPE)}${p.NAME ? ": " + p.NAME : ""}`, tip: p => `${dash(p.TYPE)}${p.NAME ? " · " + p.NAME : ""}${isBlank(p.CATEGORY) ? "" : " · " + p.CATEGORY}`,
+    desc: p => `<b>${esc(dash(p.TYPE))}</b>${p.NAME ? " (" + esc(p.NAME) + ")" : ""}`, match: (q, p) => q.length >= 4 && norm(p.NAME).indexOf(q) >= 0 },
 };
 const normLease = s => norm(s).replace(/^OCS-?/, "").replace(/^G/, "").replace(/^0+/, "");
 const DS = {};
@@ -837,6 +892,14 @@ function distPopup(latlng) {
     const n = nearest(feats, lat, lng);
     if (n) h += `<tr><td>${label}</td><td>${CONF[k].desc(n.f.properties)}: ${kmTxt(n.d)}</td></tr>`;
   });
+  if (DS.navzones) {   // shipping areas: say "inside" rather than the distance to the edge
+    const ship = DS.navzones.feats.filter(f => /fairway|anchorage|Traffic|Precautionary/i.test(f.properties.ZONE || ""));
+    const inside = ship.find(f => lng >= f.bb[0] && lng <= f.bb[2] && lat >= f.bb[1] && lat <= f.bb[3] &&
+      (f.geometry.type === "Polygon" ? [f.geometry.coordinates] : f.geometry.coordinates).some(poly => inRing(lng, lat, poly[0])));
+    const n = inside ? null : nearest(ship, lat, lng);
+    if (inside) h += `<tr><td>Shipping fairway / anchorage</td><td><b>Inside</b> ${CONF.navzones.desc(inside.properties)}</td></tr>`;
+    else if (n) h += `<tr><td>Nearest fairway / anchorage</td><td>${CONF.navzones.desc(n.f.properties)}: ${kmTxt(n.d)}</td></tr>`;
+  }
   const nb = nearest(slaFeats, lat, lng);
   if (nb) h += `<tr><td>To state/federal boundary</td><td>${kmTxt(nb.d)}</td></tr>`;
   h += `<tr><td>To Freeport pin</td><td>${kmTxt(segDistKm(lat, lng, [FREEPORT[1], FREEPORT[0]], [FREEPORT[1], FREEPORT[0]]))}</td></tr></table>` +
